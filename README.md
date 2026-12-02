@@ -10,6 +10,8 @@ Checks whether your contact forms are protected against bots and spam, adds a fr
 
 Requires WordPress 6.2 and PHP 7.4. Details in [readme.txt](readme.txt).
 
+**Install:** from the WordPress plugin directory – [wordpress.org/plugins/formexposed](https://wordpress.org/plugins/formexposed/), or in WordPress under *Plugins → Add New*, search for "formexposed".
+
 ## License
 
 GPL-2.0-or-later, see [LICENSE](LICENSE).
