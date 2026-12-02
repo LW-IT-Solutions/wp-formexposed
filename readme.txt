@@ -4,7 +4,7 @@ Tags: contact form, spam, bots, captcha, honeypot
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.12.0
+Stable tag: 1.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,6 +141,15 @@ Only after you entered (or fetched) a site key and a secret key on the Form prot
 Not sent anywhere: the quarantine, the rescued e-mails, stored enquiries, form names and the individual findings of the form settings check (only its numbers, see above). The proof of work of the protection layer runs on this site only; its challenges come from your own server and are signed with a key derived from your WordPress salts.
 
 == Changelog ==
+
+= 1.12.1 =
+* Overview: below "What is missing" the plugin names the protection that is on here now (protection layer, proof of work) and whether it was switched on after the check, so the list and the settings no longer seem to contradict each other.
+* Overview: the button under the check result is called "Check now", as in the note on what is sent.
+* Form protection: the "Site key" field has the WordPress text field style.
+* Filters: the block starts with its heading, script checkboxes stay next to their names, and long checkbox and radio labels wrap with a hanging indent everywhere.
+* All "Save" buttons have the same size; buttons no longer touch the text next to them.
+* Form settings: yellow findings have a yellow counter; Stored enquiries only points to "the hints below" when there are hints.
+* Menu paths are shown with an arrow (→), times stay on one line ("3:07 pm"), and the reason chips of the quarantine wrap on phones instead of being cut off.
 
 = 1.12.0 =
 * Overview: the chart of the last 14 days shows the reasons of each day in colour. A tip names them on hover or focus (arrow keys move between the days), and the reason list switches reasons in the chart on and off.

@@ -33,8 +33,8 @@ $formexposed_rc      = Formexposed_Recaptcha::details();
 			<?php if ( $formexposed_scan['plugins'] ) : ?><span class="fx-text-muted"> · <?php echo esc_html( implode( ', ', array_map( static function ( $p ) use ( $formexposed_namen ) { return isset( $formexposed_namen[ $p ] ) ? $formexposed_namen[ $p ] : $p; }, $formexposed_scan['plugins'] ) ) ); ?></span><?php endif; ?></p>
 		<p><?php esc_html_e( 'E-mail is sent through:', 'formexposed' ); ?> <strong><?php echo esc_html( Formexposed_Health::mailer_text( $formexposed_scan['mailer'] ) ); ?></strong>
 			<?php if ( 'php' === $formexposed_scan['mailer'] ) : ?><br><span class="fx-text-warn"><?php esc_html_e( 'Without an SMTP plugin WordPress hands every form e-mail to the web server\'s mail function - often without SPF/DKIM, so it lands in spam or is refused. An SMTP plugin with the mailbox of your domain (or a mail service) makes delivery reliable.', 'formexposed' ); ?></span><?php endif; ?></p>
-		<p style="margin-bottom:0"><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=formexposed_forms_check' ), 'formexposed_forms_check' ) ); ?>"><?php esc_html_e( 'Check again', 'formexposed' ); ?></a>
-			<span class="fx-small"><?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Checked %s.', 'formexposed' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $formexposed_scan['at'] ) ) ); ?></span></p>
+		<p class="fx-inline-form" style="margin-bottom:0"><a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=formexposed_forms_check' ), 'formexposed_forms_check' ) ); ?>"><?php esc_html_e( 'Check again', 'formexposed' ); ?></a>
+			<span class="fx-small"><?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Checked %s.', 'formexposed' ), Formexposed_Core::when( (int) $formexposed_scan['at'] ) ) ); ?></span></p>
 	</div>
 
 	<?php
@@ -69,7 +69,7 @@ $formexposed_rc      = Formexposed_Recaptcha::details();
 					<span class="dashicons <?php echo esc_attr( $formexposed_n_k ? ( 'is-info' === $formexposed_ton_k ? 'dashicons-info' : 'dashicons-warning' ) : 'dashicons-yes-alt' ); ?>" aria-hidden="true"></span>
 					<?php if ( $formexposed_n_k ) : ?>
 						<a href="<?php echo esc_attr( '#fx-k-' . $formexposed_k ); ?>" data-fx-jump><?php echo esc_html( $formexposed_titel_k ); ?></a>
-						<span class="fx-count<?php echo esc_attr( 'is-info' === $formexposed_ton_k ? ' is-info' : '' ); ?>"><?php echo esc_html( number_format_i18n( $formexposed_n_k ) ); ?></span>
+						<span class="fx-count<?php echo esc_attr( in_array( $formexposed_ton_k, array( 'is-info', 'is-warn' ), true ) ? ' ' . $formexposed_ton_k : '' ); ?>"><?php echo esc_html( number_format_i18n( $formexposed_n_k ) ); ?></span>
 					<?php else : ?>
 						<span class="fx-text-muted"><?php echo esc_html( $formexposed_titel_k ); ?></span>
 						<span class="fx-health-ok"><?php esc_html_e( 'not found', 'formexposed' ); ?></span>
@@ -92,7 +92,7 @@ $formexposed_rc      = Formexposed_Recaptcha::details();
 		$formexposed_farbe                           = 'recipient_external' === $formexposed_k ? 'is-info' : ( in_array( $formexposed_k, array( 'from_visitor', 'notifications_off', 'uploads_listing' ), true ) ? 'is-bad' : 'is-warn' );
 		?>
 		<div class="fx-card <?php echo esc_attr( $formexposed_farbe ); ?>" id="<?php echo esc_attr( 'fx-k-' . $formexposed_k ); ?>" tabindex="-1">
-			<h2><?php echo esc_html( $formexposed_titel ); ?> <span class="fx-count<?php echo esc_attr( 'is-info' === $formexposed_farbe ? ' is-info' : '' ); ?>"><?php echo (int) count( $formexposed_art[ $formexposed_k ] ); ?></span></h2>
+			<h2><?php echo esc_html( $formexposed_titel ); ?> <span class="fx-count<?php echo esc_attr( in_array( $formexposed_farbe, array( 'is-info', 'is-warn' ), true ) ? ' ' . $formexposed_farbe : '' ); ?>"><?php echo (int) count( $formexposed_art[ $formexposed_k ] ); ?></span></h2>
 			<p><?php echo esc_html( $formexposed_warum ); ?></p>
 			<p><strong><?php esc_html_e( 'How to fix it:', 'formexposed' ); ?></strong> <?php echo esc_html( $formexposed_fix ); ?></p>
 			<ul class="fx-list">

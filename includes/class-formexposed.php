@@ -634,6 +634,8 @@ class Formexposed_Core {
 		if ( 'settings_page_formexposed' !== $hook ) {
 			return;
 		}
+		// Only on this screen: menu paths such as "Contact -> Integration" are shown with a real arrow.
+		add_filter( 'gettext_formexposed', array( __CLASS__, 'arrows' ) );
 		wp_enqueue_style( 'formexposed-admin', plugins_url( 'assets/css/admin.css', FORMEXPOSED_FILE ), array( 'dashicons' ), FORMEXPOSED_VERSION );
 		wp_enqueue_script( 'formexposed-admin', plugins_url( 'assets/js/admin.js', FORMEXPOSED_FILE ), array(), FORMEXPOSED_VERSION, true );
 		wp_add_inline_script( 'formexposed-admin', 'window.formexposedAdmin = ' . wp_json_encode( array(
@@ -653,6 +655,28 @@ class Formexposed_Core {
 	public static function action_links( $links ) {
 		array_unshift( $links, '<a href="' . esc_url( admin_url( 'options-general.php?page=formexposed' ) ) . '">' . esc_html__( 'Settings', 'formexposed' ) . '</a>' );
 		return $links;
+	}
+
+	/**
+	 * Date and time of the site for the admin screens. The time keeps its parts together with no-break spaces,
+	 * so that a narrow column never breaks "3:07 pm" before "pm".
+	 *
+	 * @param int $time Timestamp.
+	 * @return string Plain text, to be escaped where it is printed.
+	 */
+	public static function when( $time ) {
+		return wp_date( get_option( 'date_format' ), (int) $time ) . ' ' . str_replace( ' ', "\u{00A0}", wp_date( get_option( 'time_format' ), (int) $time ) );
+	}
+
+	/**
+	 * Menu paths in the texts of this plugin read "Contact -> Integration". On the admin screens they are shown
+	 * with a real arrow; the texts themselves (and so their translations) stay as they are.
+	 *
+	 * @param string $translation Translated text.
+	 * @return string
+	 */
+	public static function arrows( $translation ) {
+		return false === strpos( $translation, ' -> ' ) ? $translation : str_replace( ' -> ', " \u{2192} ", $translation );
 	}
 
 	public static function page_url( $args = array() ) {

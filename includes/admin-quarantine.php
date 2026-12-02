@@ -59,7 +59,7 @@ $formexposed_quellen = array( 'cf7' => 'Contact Form 7', 'wpforms' => 'WPForms',
 					<span class="fx-tl-tick" style="<?php echo esc_attr( 'left:' . $formexposed_t . '%' ); ?>" aria-hidden="true"></span>
 				<?php endforeach; ?>
 				<?php foreach ( $formexposed_punkte as $formexposed_pt ) : ?>
-					<?php $formexposed_pt_text = wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $formexposed_pt[4] ) . ' · ' . $formexposed_pt[5] . ' · ' . $formexposed_arten[ $formexposed_pt[3] ]; ?>
+					<?php $formexposed_pt_text = Formexposed_Core::when( $formexposed_pt[4] ) . ' · ' . $formexposed_pt[5] . ' · ' . $formexposed_arten[ $formexposed_pt[3] ]; ?>
 					<a class="fx-tl-dot is-<?php echo esc_attr( $formexposed_pt[3] ); ?>" href="<?php echo esc_attr( '#fx-q-' . $formexposed_pt[0] ); ?>" style="<?php echo esc_attr( 'left:' . round( $formexposed_pt[1], 2 ) . '%;bottom:' . ( 6 + $formexposed_pt[2] * 15 ) . 'px' ); ?>" title="<?php echo esc_attr( $formexposed_pt_text ); ?>" aria-label="<?php echo esc_attr( $formexposed_pt_text ); ?>"></a>
 				<?php endforeach; ?>
 			</div>
@@ -99,7 +99,7 @@ $formexposed_quellen = array( 'cf7' => 'Contact Form 7', 'wpforms' => 'WPForms',
 			<?php foreach ( $formexposed_liste as $formexposed_e ) : $formexposed_felder = json_decode( (string) $formexposed_e['fields'], true ); $formexposed_felder = is_array( $formexposed_felder ) ? $formexposed_felder : array(); ?>
 				<?php $formexposed_rest = max( 0, Formexposed_Quarantine::DAYS - (int) floor( max( 0, time() - (int) strtotime( $formexposed_e['created_at'] . ' UTC' ) ) / DAY_IN_SECONDS ) ); ?>
 				<tr id="<?php echo esc_attr( 'fx-q-' . (int) $formexposed_e['id'] ); ?>" data-fx-qrow data-fx-reason="<?php echo esc_attr( Formexposed_Stats::reason_label( $formexposed_e['reason'] ) ); ?>">
-					<td data-label="<?php esc_attr_e( 'Received', 'formexposed' ); ?>"><?php echo esc_html( get_date_from_gmt( $formexposed_e['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?>
+					<td data-label="<?php esc_attr_e( 'Received', 'formexposed' ); ?>"><?php echo esc_html( Formexposed_Core::when( strtotime( $formexposed_e['created_at'] . ' UTC' ) ) ); ?>
 						<?php if ( ! $formexposed_e['released_at'] ) : ?>
 							<span class="fx-keep<?php echo $formexposed_rest <= 3 ? ' is-soon' : ''; ?>"><span class="fx-keep-bar" aria-hidden="true"><span style="<?php echo esc_attr( 'width:' . round( $formexposed_rest / Formexposed_Quarantine::DAYS * 100 ) . '%' ); ?>"></span></span><?php echo esc_html( $formexposed_rest > 0 ? sprintf( /* translators: %d: number of days until the entry is deleted */ _n( 'Deleted in %d day', 'Deleted in %d days', $formexposed_rest, 'formexposed' ), $formexposed_rest ) : __( 'Deleted with the next cleanup', 'formexposed' ) ); ?></span>
 						<?php endif; ?></td>

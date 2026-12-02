@@ -67,11 +67,40 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 							<li><span class="dashicons dashicons-warning" aria-hidden="true"></span><span><strong><?php echo esc_html( $formexposed_m['title'] ); ?></strong><br><?php echo esc_html( '' !== $formexposed_m['cms'] ? $formexposed_m['cms'] : $formexposed_m['general'] ); ?></span></li>
 						<?php endforeach; ?>
 						</ul>
+						<?php
+						// The list comes from the last report of the service. Say what this site has switched on now, and
+						// whether that changed after the report - nothing is fetched for this.
+						$formexposed_jetzt = array();
+						$formexposed_seit  = 0;
+						if ( Formexposed_Guard::on() ) {
+							$formexposed_g             = get_option( Formexposed_Guard::OPT );
+							$formexposed_seit          = is_array( $formexposed_g ) && ! empty( $formexposed_g['since'] ) ? (int) $formexposed_g['since'] : 0;
+							$formexposed_jetzt[]       = __( 'protection layer with rate limit', 'formexposed' );
+							if ( Formexposed_Pow::on() ) {
+								$formexposed_p       = get_option( 'formexposed_pow' );
+								$formexposed_seit    = max( $formexposed_seit, is_array( $formexposed_p ) && ! empty( $formexposed_p['since'] ) ? (int) $formexposed_p['since'] : 0 );
+								$formexposed_jetzt[] = __( 'invisible proof of work', 'formexposed' );
+							}
+						}
+						?>
+						<?php if ( $formexposed_jetzt ) : ?>
+							<p class="fx-missing-now"><span class="dashicons dashicons-info" aria-hidden="true"></span><span>
+							<?php
+							/* translators: %s: list of protections, such as "protection layer with rate limit, invisible proof of work" */
+							echo esc_html( sprintf( __( 'On this site now: %s.', 'formexposed' ), implode( ', ', $formexposed_jetzt ) ) ) . ' ';
+							echo esc_html(
+								$formexposed_seit > (int) $last['checked_at']
+									? __( 'This was switched on after the check below; "Check now" updates the list.', 'formexposed' )
+									: __( 'The list above is the result of the check below and can name points this site already covers; "Check now" checks again.', 'formexposed' )
+							);
+							?>
+							</span></p>
+						<?php endif; ?>
 					<?php endif; ?>
-					<p class="fx-small"><?php echo esc_html( sprintf( /* translators: 1: pages, 2: forms, 3: date */ __( '%1$d pages loaded, %2$d forms found, checked on %3$s.', 'formexposed' ), (int) $last['pages'], (int) $last['forms'], wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $last['checked_at'] ) ) ); ?></p>
+					<p class="fx-small"><?php echo esc_html( sprintf( /* translators: 1: pages, 2: forms, 3: date */ __( '%1$d pages loaded, %2$d forms found, checked on %3$s.', 'formexposed' ), (int) $last['pages'], (int) $last['forms'], Formexposed_Core::when( (int) $last['checked_at'] ) ) ); ?></p>
 					<p>
 						<a class="button button-primary" href="<?php echo esc_url( $last['report_url'] ); ?>" target="_blank" rel="noopener"><?php esc_html_e( 'Open the full report', 'formexposed' ); ?></a>
-						<a class="button" href="<?php echo esc_url( $formexposed_check_url ); ?>"><?php esc_html_e( 'Check again', 'formexposed' ); ?></a>
+						<a class="button" href="<?php echo esc_url( $formexposed_check_url ); ?>"><?php esc_html_e( 'Check now', 'formexposed' ); ?></a>
 					</p>
 				</div>
 			</div>
@@ -226,19 +255,19 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="fx-option">
 				<input type="hidden" name="action" value="formexposed_pow">
 				<?php wp_nonce_field( 'formexposed_pow' ); ?>
-				<label><input type="checkbox" name="pow_on" value="1" <?php checked( Formexposed_Pow::enabled() ); ?>>
+				<label class="fx-check"><input type="checkbox" name="pow_on" value="1" <?php checked( Formexposed_Pow::enabled() ); ?>>
 					<strong><?php esc_html_e( 'Invisible proof of work', 'formexposed' ); ?></strong> - <?php esc_html_e( 'before a form is sent, the visitor\'s browser solves a small calculation (well under a second). No puzzle, no cookie, no third party: a CAPTCHA replacement that runs on your server.', 'formexposed' ); ?></label>
-				<button class="button button-small"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
+				<button class="button fx-save"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
 			</form>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="fx-option">
 				<input type="hidden" name="action" value="formexposed_swarm">
 				<?php wp_nonce_field( 'formexposed_swarm' ); ?>
-				<label><input type="checkbox" name="swarm_on" value="1" <?php checked( ! get_option( 'formexposed_swarm_off' ) ); ?>>
+				<label class="fx-check"><input type="checkbox" name="swarm_on" value="1" <?php checked( ! get_option( 'formexposed_swarm_off' ) ); ?>>
 					<strong><?php esc_html_e( 'Swarm protection', 'formexposed' ); ?></strong> - <?php esc_html_e( 'share the domains of links in stopped messages (no addresses, no text) and also stop links that formexposed has seen in spam on several other sites.', 'formexposed' ); ?></label>
 				<?php if ( $formexposed_swarm_n && ! get_option( 'formexposed_swarm_off' ) ) : ?>
-					<br><span class="fx-small"><?php echo esc_html( sprintf( /* translators: 1: number of domains, 2: date */ __( '%1$d domains on the list, updated %2$s.', 'formexposed' ), $formexposed_swarm_n, wp_date( get_option( 'date_format' ), (int) $formexposed_swarm['at'] ) ) ); ?></span>
+					<span class="fx-indent"><?php echo esc_html( sprintf( /* translators: 1: number of domains, 2: date */ __( '%1$d domains on the list, updated %2$s.', 'formexposed' ), $formexposed_swarm_n, wp_date( get_option( 'date_format' ), (int) $formexposed_swarm['at'] ) ) ); ?></span>
 				<?php endif; ?>
-				<button class="button button-small"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
+				<button class="button fx-save"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
 			</form>
 			<?php $formexposed_extra = Formexposed_Guard::extra(); ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="fx-option">
@@ -246,18 +275,18 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 				<?php wp_nonce_field( 'formexposed_guard_extra' ); ?>
 				<fieldset>
 				<legend><strong><?php esc_html_e( 'Also protect', 'formexposed' ); ?></strong></legend>
-				<label><input type="checkbox" name="extra_comments" value="1" <?php checked( $formexposed_extra['comments'] ); ?>> <?php esc_html_e( 'Comments (stopped ones go to Comments -> Spam)', 'formexposed' ); ?></label><br>
-				<label><input type="checkbox" name="extra_register" value="1" <?php checked( $formexposed_extra['register'] ); ?>> <?php esc_html_e( 'WordPress registration', 'formexposed' ); ?></label><br>
+				<label class="fx-check"><input type="checkbox" name="extra_comments" value="1" <?php checked( $formexposed_extra['comments'] ); ?>> <?php esc_html_e( 'Comments (stopped ones go to Comments -> Spam)', 'formexposed' ); ?></label>
+				<label class="fx-check"><input type="checkbox" name="extra_register" value="1" <?php checked( $formexposed_extra['register'] ); ?>> <?php esc_html_e( 'WordPress registration', 'formexposed' ); ?></label>
 				<?php if ( class_exists( 'WooCommerce' ) ) : ?>
-				<label><input type="checkbox" name="extra_woo_register" value="1" <?php checked( $formexposed_extra['woo_register'] ); ?>> <?php esc_html_e( 'WooCommerce registration', 'formexposed' ); ?></label><br>
-				<label><input type="checkbox" name="extra_woo_checkout" value="1" <?php checked( $formexposed_extra['woo_checkout'] ); ?>> <?php esc_html_e( 'WooCommerce checkout (classic checkout only; test an order after switching on)', 'formexposed' ); ?></label><br>
+				<label class="fx-check"><input type="checkbox" name="extra_woo_register" value="1" <?php checked( $formexposed_extra['woo_register'] ); ?>> <?php esc_html_e( 'WooCommerce registration', 'formexposed' ); ?></label>
+				<label class="fx-check"><input type="checkbox" name="extra_woo_checkout" value="1" <?php checked( $formexposed_extra['woo_checkout'] ); ?>> <?php esc_html_e( 'WooCommerce checkout (classic checkout only; test an order after switching on)', 'formexposed' ); ?></label>
 				<?php else : ?>
 				<input type="hidden" name="extra_woo_register" value="<?php echo esc_attr( $formexposed_extra['woo_register'] ? '1' : '' ); ?>">
 				<?php endif; ?>
-				<label><input type="checkbox" name="extra_login" value="1" <?php checked( $formexposed_extra['login'] ); ?> <?php disabled( defined( 'FORMEXPOSED_NO_LOGIN_GUARD' ) && FORMEXPOSED_NO_LOGIN_GUARD ); ?>> <?php esc_html_e( 'Login form (only the page check, no rate limit)', 'formexposed' ); ?></label>
+				<label class="fx-check"><input type="checkbox" name="extra_login" value="1" <?php checked( $formexposed_extra['login'] ); ?> <?php disabled( defined( 'FORMEXPOSED_NO_LOGIN_GUARD' ) && FORMEXPOSED_NO_LOGIN_GUARD ); ?>> <?php esc_html_e( 'Login form (only the page check, no rate limit)', 'formexposed' ); ?></label>
 				<span class="fx-indent"><?php esc_html_e( 'Locked out? Add this line to wp-config.php:', 'formexposed' ); ?> <code style="word-break:break-all">define( 'FORMEXPOSED_NO_LOGIN_GUARD', true );</code></span>
 				</fieldset>
-				<button class="button button-small" style="margin-left:0"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
+				<button class="button fx-save"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
 			</form>
 			<?php
 			$formexposed_candidate = Formexposed_Filters::candidate();
@@ -293,12 +322,12 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 				<button class="button" name="activate_candidate" value="1"><?php esc_html_e( 'Activate tested candidate', 'formexposed' ); ?></button>
 				<button class="button" name="discard_candidate" value="1"><?php esc_html_e( 'Discard candidate', 'formexposed' ); ?></button>
 			<?php endif; ?>
-				<p><label><input type="radio" name="filter_mode" value="observe" checked> <?php esc_html_e( 'Observe changed rules for seven days', 'formexposed' ); ?></label><br>
-				<label><input type="radio" name="filter_mode" value="active"> <?php esc_html_e( 'Apply these rules immediately', 'formexposed' ); ?></label></p>
-				<strong><?php esc_html_e( 'Filters', 'formexposed' ); ?></strong> <span class="fx-small"><?php esc_html_e( 'Stopped messages wait in the quarantine like all others.', 'formexposed' ); ?></span><br>
-				<label><input type="checkbox" name="disposable" value="1" <?php checked( $formexposed_f['disposable'] ); ?>> <?php echo esc_html( sprintf( /* translators: %d: number of services */ __( 'Stop throw-away e-mail addresses (%d known services)', 'formexposed' ), count( Formexposed_Filters::DISPOSABLE ) ) ); ?></label><br>
+				<p class="fx-option-head"><strong><?php esc_html_e( 'Filters', 'formexposed' ); ?></strong> <span class="fx-small"><?php esc_html_e( 'Stopped messages wait in the quarantine like all others.', 'formexposed' ); ?></span></p>
+				<label class="fx-check"><input type="radio" name="filter_mode" value="observe" checked> <?php esc_html_e( 'Observe changed rules for seven days', 'formexposed' ); ?></label>
+				<label class="fx-check" style="margin-bottom:10px"><input type="radio" name="filter_mode" value="active"> <?php esc_html_e( 'Apply these rules immediately', 'formexposed' ); ?></label>
+				<label class="fx-check"><input type="checkbox" name="disposable" value="1" <?php checked( $formexposed_f['disposable'] ); ?>> <?php echo esc_html( sprintf( /* translators: %d: number of services */ __( 'Stop throw-away e-mail addresses (%d known services)', 'formexposed' ), count( Formexposed_Filters::DISPOSABLE ) ) ); ?></label>
 				<label class="fx-indent"><?php esc_html_e( 'More domains, one per line:', 'formexposed' ); ?><br><textarea name="extra_disposable" rows="2" cols="40" class="code"><?php echo esc_textarea( $formexposed_f['extra_disposable'] ); ?></textarea></label>
-				<span><?php esc_html_e( 'Stop messages written mainly in:', 'formexposed' ); ?></span>
+				<span class="fx-scripts-label"><?php esc_html_e( 'Stop messages written mainly in:', 'formexposed' ); ?></span>
 				<?php
 				$formexposed_schriften = array(
 					'cyrillic'   => __( 'Cyrillic', 'formexposed' ),
@@ -311,7 +340,7 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 				);
 				foreach ( $formexposed_schriften as $formexposed_k => $formexposed_n ) :
 					?>
-					<label style="display:inline-block;margin-right:10px"><input type="checkbox" name="scripts[]" value="<?php echo esc_attr( $formexposed_k ); ?>" <?php checked( in_array( $formexposed_k, $formexposed_f['scripts'], true ) ); ?>> <?php echo esc_html( $formexposed_n ); ?></label>
+					<label class="fx-check-inline"><input type="checkbox" name="scripts[]" value="<?php echo esc_attr( $formexposed_k ); ?>" <?php checked( in_array( $formexposed_k, $formexposed_f['scripts'], true ) ); ?>> <?php echo esc_html( $formexposed_n ); ?></label>
 				<?php endforeach; ?><br>
 				<label style="display:block;margin:8px 0"><?php esc_html_e( 'Blocked words or phrases, one per line (whole words, case does not matter):', 'formexposed' ); ?><br><textarea name="words" rows="3" cols="40" class="code" placeholder="casino&#10;seo services&#10;crypto"><?php echo esc_textarea( $formexposed_f['words'] ); ?></textarea></label>
 				<label><?php esc_html_e( 'Countries:', 'formexposed' ); ?>
@@ -322,7 +351,7 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 					</select>
 					<input type="text" name="countries" value="<?php echo esc_attr( $formexposed_f['countries'] ); ?>" placeholder="DE, AT, CH, PL" class="regular-text code"></label><br>
 				<span class="fx-small"><?php echo esc_html( '' !== $formexposed_land ? sprintf( /* translators: %s: source of the country */ __( 'Country known from: %s.', 'formexposed' ), $formexposed_land ) : __( 'No country source on this site (Cloudflare, a GeoIP module of the server or the filter formexposed_client_country) - the country filter cannot block anything here.', 'formexposed' ) ); ?></span><br>
-				<button class="button button-small" style="margin:6px 0 0"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
+				<button class="button fx-save"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
 			</form>
 		<?php elseif ( ! $formexposed_plugins ) : ?>
 			<p><?php esc_html_e( 'The one-click protection works with Contact Form 7, WPForms, Gravity Forms, Elementor Pro, Fluent Forms, Formidable, Ninja Forms and WooCommerce. None of them is active on this site - for other form plugins, follow the guide above.', 'formexposed' ); ?></p>
@@ -471,14 +500,14 @@ $formexposed_karte     = $formexposed_fertig ? ( isset( $formexposed_stufe[ $for
 	<h2 style="margin-top:28px"><?php esc_html_e( 'Optional form tools', 'formexposed' ); ?></h2>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="fx-card">
 		<input type="hidden" name="action" value="formexposed_metrics"><?php wp_nonce_field( 'formexposed_metrics' ); ?>
-		<label><input type="checkbox" name="metrics_on" value="1" <?php checked( get_option( 'formexposed_metrics_on' ) ); ?>> <strong><?php esc_html_e( 'Optional form event counters (off by default)', 'formexposed' ); ?></strong></label>
+		<label class="fx-check"><input type="checkbox" name="metrics_on" value="1" <?php checked( get_option( 'formexposed_metrics_on' ) ); ?>> <strong><?php esc_html_e( 'Optional form event counters (off by default)', 'formexposed' ); ?></strong></label>
 		<p><?php esc_html_e( 'Counts per form: seen, started, validation error and submit attempt. No input content or visitor identifiers. Contact Form 7 client signals are shown separately; they do not prove mailbox or CRM delivery. Only connected sites send daily counts to formexposed. Add this optional processing to your privacy information before enabling it.', 'formexposed' ); ?></p>
-		<label><input type="checkbox" name="field_metrics_on" value="1" <?php checked( get_option( 'formexposed_field_metrics_on' ) ); ?>> <?php esc_html_e( 'Also count validation categories by field position (optional, no values or field names).', 'formexposed' ); ?></label>
+		<label class="fx-check"><input type="checkbox" name="field_metrics_on" value="1" <?php checked( get_option( 'formexposed_field_metrics_on' ) ); ?>> <?php esc_html_e( 'Also count validation categories by field position (optional, no values or field names).', 'formexposed' ); ?></label>
 		<p><button class="button"><?php esc_html_e( 'Save', 'formexposed' ); ?></button></p>
 	</form>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="fx-card">
 		<input type="hidden" name="action" value="formexposed_recovery"><?php wp_nonce_field( 'formexposed_recovery' ); ?>
-		<label><input type="checkbox" name="recovery_on" value="1" <?php checked( get_option( 'formexposed_recovery_on' ) ); ?>> <strong><?php esc_html_e( 'Help visitors after a failed submission (optional)', 'formexposed' ); ?></strong></label>
+		<label class="fx-check"><input type="checkbox" name="recovery_on" value="1" <?php checked( get_option( 'formexposed_recovery_on' ) ); ?>> <strong><?php esc_html_e( 'Help visitors after a failed submission (optional)', 'formexposed' ); ?></strong></label>
 		<p><?php esc_html_e( 'Keeps the existing open form and offers a return link after offline or Contact Form 7 mail failures. No draft storage or automatic resend. Unclear delivery is labelled separately. Other integrations can emit formexposed:submissionfailed on their form after a confirmed failure.', 'formexposed' ); ?></p>
 		<p class="fx-inline-form"><label for="formexposed-recovery-email"><?php esc_html_e( 'Alternative contact email (optional)', 'formexposed' ); ?></label> <input type="email" id="formexposed-recovery-email" name="recovery_email" value="<?php echo esc_attr( get_option( 'formexposed_recovery_email', '' ) ); ?>">
 		<button class="button"><?php esc_html_e( 'Save', 'formexposed' ); ?></button></p>

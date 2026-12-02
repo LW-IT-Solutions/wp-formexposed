@@ -910,7 +910,7 @@ class Formexposed_Protect {
 					<p><span class="dashicons dashicons-warning" style="color:#996800" aria-hidden="true"></span> <strong><?php esc_html_e( 'Active, with a problem:', 'formexposed' ); ?></strong> <?php echo esc_html( self::problem_text( $p['code'] ) ); ?>
 					<?php
 					/* translators: %s: date and time */
-					echo esc_html( sprintf( __( '(last seen %s)', 'formexposed' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $p['at'] ) ) );
+					echo esc_html( sprintf( __( '(last seen %s)', 'formexposed' ), Formexposed_Core::when( (int) $p['at'] ) ) );
 					?>
 					</p>
 				<?php else : ?>
@@ -918,7 +918,7 @@ class Formexposed_Protect {
 					<?php
 					if ( $o['ok_at'] ) {
 						/* translators: %s: date and time */
-						echo esc_html( sprintf( __( 'Last answer of the service: %s.', 'formexposed' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $o['ok_at'] ) ) );
+						echo esc_html( sprintf( __( 'Last answer of the service: %s.', 'formexposed' ), Formexposed_Core::when( (int) $o['ok_at'] ) ) );
 					} else {
 						esc_html_e( 'No message has been checked yet.', 'formexposed' );
 					}
@@ -964,7 +964,7 @@ class Formexposed_Protect {
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<?php wp_nonce_field( 'formexposed_protect_test' ); ?>
 						<input type="hidden" name="action" value="formexposed_protect_test">
-						<p><button class="button"><?php esc_html_e( 'Test the connection', 'formexposed' ); ?></button>
+						<p class="fx-inline-form"><button class="button"><?php esc_html_e( 'Test the connection', 'formexposed' ); ?></button>
 						<span class="description"><?php esc_html_e( 'Asks the service whether it answers and accepts the secret key. Counts as one refused test request in the statistics of your account.', 'formexposed' ); ?></span></p>
 					</form>
 				<?php endif; ?>
@@ -986,18 +986,18 @@ class Formexposed_Protect {
 				<input type="hidden" name="action" value="formexposed_protect_save">
 				<table class="form-table" role="presentation">
 					<tr><th scope="row"><label for="formexposed-protect-site"><?php esc_html_e( 'Site key', 'formexposed' ); ?></label></th>
-						<td><input id="formexposed-protect-site" name="site_key" class="regular-text code" value="<?php echo esc_attr( $o['site_key'] ); ?>" autocomplete="off" spellcheck="false">
+						<td><input type="text" id="formexposed-protect-site" name="site_key" class="regular-text code" value="<?php echo esc_attr( $o['site_key'] ); ?>" autocomplete="off" spellcheck="false">
 						<p class="description"><?php esc_html_e( 'Public, printed in the form. Starts with fcp_pub_.', 'formexposed' ); ?></p></td></tr>
 					<tr><th scope="row"><label for="formexposed-protect-secret"><?php esc_html_e( 'Secret key', 'formexposed' ); ?></label></th>
 						<td><input id="formexposed-protect-secret" name="secret" type="password" class="regular-text code" value="" autocomplete="new-password" spellcheck="false" placeholder="<?php echo esc_attr( $o['secret'] ? __( 'saved - leave empty to keep', 'formexposed' ) : '' ); ?>">
 						<?php if ( $o['secret'] ) : ?>
-							<label style="display:block;margin-top:6px"><input type="checkbox" name="remove_keys" value="1"> <?php esc_html_e( 'Remove both keys (switches the hosted protection off)', 'formexposed' ); ?></label>
+							<label class="fx-check" style="margin-top:6px"><input type="checkbox" name="remove_keys" value="1"> <?php esc_html_e( 'Remove both keys (switches the hosted protection off)', 'formexposed' ); ?></label>
 						<?php endif; ?>
 						<p class="description"><?php esc_html_e( 'Only this server uses it, when it asks the service about a submission. It is never printed on your pages.', 'formexposed' ); ?></p></td></tr>
 					<tr><th scope="row"><?php esc_html_e( 'Protect', 'formexposed' ); ?></th>
 						<td><fieldset><legend class="screen-reader-text"><?php esc_html_e( 'Protect', 'formexposed' ); ?></legend>
 						<?php foreach ( self::ADAPTERS as $a ) : ?>
-							<label style="display:block;margin-bottom:4px"><input type="checkbox" name="adapters[]" value="<?php echo esc_attr( $a ); ?>" <?php checked( in_array( $a, $o['adapters'], true ) ); ?>> <?php echo esc_html( $labels[ $a ] ); ?>
+							<label class="fx-check" style="margin-bottom:4px"><input type="checkbox" name="adapters[]" value="<?php echo esc_attr( $a ); ?>" <?php checked( in_array( $a, $o['adapters'], true ) ); ?>> <?php echo esc_html( $labels[ $a ] ); ?>
 							<?php if ( ! self::available( $a ) ) : ?>
 								<span class="description">- <?php echo 'register' === $a ? esc_html__( 'registration is closed on this site', 'formexposed' ) : esc_html__( 'not installed', 'formexposed' ); ?></span>
 							<?php elseif ( 'login' === $a ) : ?>
@@ -1009,12 +1009,12 @@ class Formexposed_Protect {
 						<?php endforeach; ?>
 						</fieldset></td></tr>
 					<tr><th scope="row"><?php esc_html_e( 'Message text', 'formexposed' ); ?></th>
-						<td><label><input type="checkbox" name="content" value="1" <?php checked( $o['content'] ); ?>> <?php esc_html_e( 'Send the message text along for the content check (spam filter in every plan, AI check where your plan includes it). Checked in memory, not stored.', 'formexposed' ); ?></label></td></tr>
+						<td><label class="fx-check"><input type="checkbox" name="content" value="1" <?php checked( $o['content'] ); ?>> <?php esc_html_e( 'Send the message text along for the content check (spam filter in every plan, AI check where your plan includes it). Checked in memory, not stored.', 'formexposed' ); ?></label></td></tr>
 					<tr><th scope="row"><?php esc_html_e( 'Not a clear pass', 'formexposed' ); ?></th>
 						<td><fieldset><legend class="screen-reader-text"><?php esc_html_e( 'Not a clear pass', 'formexposed' ); ?></legend>
 						<p class="description" style="margin-bottom:8px"><?php esc_html_e( 'When the service flags a message as suspicious, or gives no clear answer and no fallback check passed:', 'formexposed' ); ?></p>
-						<label style="display:block;margin-bottom:4px"><input type="radio" name="uncertain" value="hold" <?php checked( 'hold', $o['uncertain'] ); ?>> <strong><?php esc_html_e( 'Hold for review', 'formexposed' ); ?></strong> - <?php esc_html_e( 'the message waits in the quarantine (14 days) and is delivered with one click; comments wait for moderation. Contact Form 7 and WPForms show the visitor the normal confirmation; Elementor, Fluent Forms and Formidable cannot hold a message back, there the visitor sees an error.', 'formexposed' ); ?></label>
-						<label style="display:block"><input type="radio" name="uncertain" value="reject" <?php checked( 'reject', $o['uncertain'] ); ?>> <strong><?php esc_html_e( 'Refuse', 'formexposed' ); ?></strong> - <?php esc_html_e( 'the visitor sees an error and can try again; comments go to spam. A copy still waits in the quarantine.', 'formexposed' ); ?></label>
+						<label class="fx-check" style="margin-bottom:4px"><input type="radio" name="uncertain" value="hold" <?php checked( 'hold', $o['uncertain'] ); ?>> <strong><?php esc_html_e( 'Hold for review', 'formexposed' ); ?></strong> - <?php esc_html_e( 'the message waits in the quarantine (14 days) and is delivered with one click; comments wait for moderation. Contact Form 7 and WPForms show the visitor the normal confirmation; Elementor, Fluent Forms and Formidable cannot hold a message back, there the visitor sees an error.', 'formexposed' ); ?></label>
+						<label class="fx-check"><input type="radio" name="uncertain" value="reject" <?php checked( 'reject', $o['uncertain'] ); ?>> <strong><?php esc_html_e( 'Refuse', 'formexposed' ); ?></strong> - <?php esc_html_e( 'the visitor sees an error and can try again; comments go to spam. A copy still waits in the quarantine.', 'formexposed' ); ?></label>
 						<p class="description" style="margin-top:8px"><?php esc_html_e( 'Never: let it through unseen. Registrations are always refused in that case; logins are decided by the password.', 'formexposed' ); ?></p>
 						</fieldset></td></tr>
 				</table>

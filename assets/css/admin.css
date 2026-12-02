@@ -94,8 +94,9 @@
 	background: #f6f7f7;
 }
 
-.formexposed-wrap .fx-option .button-small {
-	margin-left: 6px;
+.formexposed-wrap .fx-option .fx-save {
+	display: block;
+	margin: 8px 0 0;
 }
 
 .formexposed-wrap .fx-option textarea,
@@ -543,9 +544,8 @@
 		margin: 0;
 	}
 
-	.formexposed-wrap .fx-option .button-small {
-		display: block;
-		margin: 8px 0 0;
+	.formexposed-wrap .fx-option .fx-save {
+		margin: 10px 0 0;
 	}
 
 	.formexposed-wrap .button,
@@ -748,4 +748,26 @@
 	.formexposed-wrap .fx-tl-dot { width: 16px; height: 16px; margin-left: -8px; }
 }
 .formexposed-wrap .fx-keep { white-space: nowrap; }
-@media (max-width: 782px) { .formexposed-wrap .fx-q-tools .fx-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .formexposed-wrap .fx-q-tools .fx-chip { flex: none; } }
+/* 1.12.1: the reason chips of the quarantine wrap on phones instead of running off the right edge unseen. */
+
+/* 1.12.1: fixes from the visual check */
+.formexposed-wrap .fx-count.is-warn { background: #dba617; color: #1d2327; }
+.formexposed-wrap label.fx-check { display: block; position: relative; padding-left: 26px; }
+.formexposed-wrap label.fx-check > input[type="checkbox"],
+.formexposed-wrap label.fx-check > input[type="radio"] { position: absolute; left: 0; top: 2px; margin: 0; }
+.formexposed-wrap .fx-check + .fx-check { margin-top: 4px; }
+.formexposed-wrap .fx-check + .fx-indent { margin-left: 26px; }
+.formexposed-wrap .fx-option-head { margin: 0 0 8px; }
+.formexposed-wrap .fx-scripts-label { display: block; margin: 8px 0 4px; }
+.formexposed-wrap label.fx-check-inline { display: inline-flex; align-items: center; gap: 6px; margin: 0 14px 6px 0; white-space: nowrap; }
+.formexposed-wrap label.fx-check-inline > input { flex: none; margin: 0; }
+.formexposed-wrap .fx-missing-now { display: flex; gap: 6px; align-items: flex-start; margin: 10px 0; padding: 8px 10px; border-radius: 4px; background: #f0f6fc; color: #1d2327; font-size: 13px; }
+.formexposed-wrap .fx-missing-now .dashicons { flex: none; color: var(--wp-admin-theme-color, #2271b1); }
+.formexposed-wrap .fx-inline-form .fx-small, .formexposed-wrap .fx-inline-form .description { flex: 1 1 240px; margin: 0; }
+@media (max-width: 782px) {
+	.formexposed-wrap label.fx-check { min-height: 26px; padding-left: 36px; padding-top: 2px; }
+	.formexposed-wrap .fx-check + .fx-check { margin-top: 8px; }
+	.formexposed-wrap label.fx-check > input[type="checkbox"],
+	.formexposed-wrap label.fx-check > input[type="radio"] { top: 0; }
+	.formexposed-wrap .fx-check + .fx-indent { margin-left: 36px; }
+}

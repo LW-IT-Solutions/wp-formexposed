@@ -26,13 +26,13 @@ $formexposed_bericht = get_option( Formexposed_Rescue::OPT_LAST );
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="fx-option">
 		<input type="hidden" name="action" value="formexposed_r_setting">
 		<?php wp_nonce_field( 'formexposed_r_setting' ); ?>
-		<label><input type="checkbox" name="keep_on" value="1" <?php checked( Formexposed_Rescue::on() ); ?>>
+		<label class="fx-check"><input type="checkbox" name="keep_on" value="1" <?php checked( Formexposed_Rescue::on() ); ?>>
 			<strong><?php esc_html_e( 'Keep enquiries whose e-mail failed', 'formexposed' ); ?></strong> - <?php esc_html_e( 'Contact Form 7, WPForms, Gravity Forms and Elementor Pro forms.', 'formexposed' ); ?></label>
-		<button class="button button-small"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
+		<button class="button fx-save"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
 		<?php if ( Formexposed_Core::linked() ) : ?>
 			<br><span class="fx-small"><?php esc_html_e( 'formexposed.com is told at once when a form e-mail fails (at most once an hour; only the kind of error, no content), so you hear about it even without looking here.', 'formexposed' ); ?>
 			<?php if ( is_array( $formexposed_bericht ) && ! empty( $formexposed_bericht['at'] ) ) : ?>
-				<?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Last report: %s.', 'formexposed' ), wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $formexposed_bericht['at'] ) ) ); ?>
+				<?php echo esc_html( sprintf( /* translators: %s: date */ __( 'Last report: %s.', 'formexposed' ), Formexposed_Core::when( (int) $formexposed_bericht['at'] ) ) ); ?>
 			<?php endif; ?></span>
 		<?php endif; ?>
 	</form>
@@ -61,7 +61,7 @@ $formexposed_bericht = get_option( Formexposed_Rescue::OPT_LAST );
 				$formexposed_text   = $formexposed_html ? wp_strip_all_tags( preg_replace( '~<(br|/p|/div|/tr)\s*/?>~i', "\n", (string) $formexposed_e['message'] ) ) : (string) $formexposed_e['message'];
 				?>
 				<tr>
-					<td data-label="<?php esc_attr_e( 'Received', 'formexposed' ); ?>"><?php echo esc_html( get_date_from_gmt( $formexposed_e['created_at'], get_option( 'date_format' ) . ' ' . get_option( 'time_format' ) ) ); ?></td>
+					<td data-label="<?php esc_attr_e( 'Received', 'formexposed' ); ?>"><?php echo esc_html( Formexposed_Core::when( strtotime( $formexposed_e['created_at'] . ' UTC' ) ) ); ?></td>
 					<td data-label="<?php esc_attr_e( 'Form, recipient and content', 'formexposed' ); ?>">
 						<strong><?php echo esc_html( $formexposed_e['form'] ); ?></strong> <span style="color:#646970">· <?php echo esc_html( isset( $formexposed_quellen[ $formexposed_e['source'] ] ) ? $formexposed_quellen[ $formexposed_e['source'] ] : $formexposed_e['source'] ); ?></span><br>
 						<?php esc_html_e( 'To:', 'formexposed' ); ?> <?php echo esc_html( implode( ', ', $formexposed_an ) ); ?>

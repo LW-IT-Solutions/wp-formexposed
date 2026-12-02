@@ -33,7 +33,14 @@ $formexposed_alt    = $formexposed_tage > 0 ? $formexposed_tage : 365;
 			<?php endforeach; ?>
 		</select>
 		<button class="button button-primary"><?php esc_html_e( 'Save', 'formexposed' ); ?></button>
-		<p class="fx-small"><?php esc_html_e( 'Once a day, through the plugins\' own functions: Flamingo (Contact Form 7), Gravity Forms and Ninja Forms. Other plugins are only counted - see the hints below. Deleted entries cannot be restored; make an export first if you need one. Only the number of deleted entries is recorded.', 'formexposed' ); ?></p>
+		<?php
+		// "See the hints below" only when the table below has a plugin that is only counted (and so a hint).
+		$formexposed_nur_gezaehlt = false;
+		foreach ( $formexposed_quelle as $formexposed_z ) {
+			$formexposed_nur_gezaehlt = $formexposed_nur_gezaehlt || empty( $formexposed_z['auto'] );
+		}
+		?>
+		<p class="fx-small"><?php echo $formexposed_nur_gezaehlt ? esc_html__( 'Once a day, through the plugins\' own functions: Flamingo (Contact Form 7), Gravity Forms and Ninja Forms. Other plugins are only counted - see the hints below. Deleted entries cannot be restored; make an export first if you need one. Only the number of deleted entries is recorded.', 'formexposed' ) : esc_html__( 'Once a day, through the plugins\' own functions: Flamingo (Contact Form 7), Gravity Forms and Ninja Forms. Other plugins are only counted. Deleted entries cannot be restored; make an export first if you need one. Only the number of deleted entries is recorded.', 'formexposed' ); ?></p>
 	</form>
 
 	<div class="fx-scroll" style="overflow-x:auto"><table class="widefat striped fx-table">
