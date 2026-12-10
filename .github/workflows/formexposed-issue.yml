@@ -1,0 +1,64 @@
+# Save as .github/workflows/formexposed-issue.yml in the configured repository.
+# Set FORMEXPOSED_ISSUE_REPOSITORY (owner/repo) and FORMEXPOSED_ISSUE_ENV (dev or prod).
+# Save the domain connector key as the FORMEXPOSED_ISSUE_TOKEN Actions secret.
+# Apply the formexposed-deployed label to the issue after a successful deployment.
+name: FormExposed issue recheck
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  issues: write
+
+jobs:
+  recheck:
+    if: github.event.label.name == 'formexposed-deployed' && github.repository == vars.FORMEXPOSED_ISSUE_REPOSITORY
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Check the configured domain and report the result
+        env:
+          FX_TOKEN: ${{ secrets.FORMEXPOSED_ISSUE_TOKEN }}
+          FX_ENV: ${{ vars.FORMEXPOSED_ISSUE_ENV }}
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          EVENT_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          case "$FX_ENV" in
+            dev) host=dev.formexposed.com ;;
+            prod) host=formexposed.com ;;
+            *) echo 'Set FORMEXPOSED_ISSUE_ENV to dev or prod.'; exit 1 ;;
+          esac
+          [[ "$ISSUE" =~ ^[1-9][0-9]{0,14}$ && "$EVENT_ID" =~ ^[1-9][0-9]+$ ]]
+          [[ "$FX_TOKEN" =~ ^fxk_[a-f0-9]{40}$ ]]
+          project="${GITHUB_REPOSITORY,,}"
+          url="https://$host/api/issue-rechecks"
+          auth="Authorization: Bearer $FX_TOKEN"
+          body=$(jq -nc --arg project "$project" --arg issue "$ISSUE" --arg event "gh-$EVENT_ID" '{project:$project,issue:$issue,event:$event}')
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          code=429
+          for retry in $(seq 1 11); do
+            code=$(curl -sS --max-time 12 -o "$tmp" -w '%{http_code}' -X POST -H "$auth" -H 'Content-Type: application/json' --data "$body" "$url")
+            [[ "$code" == 429 && "$retry" != 11 ]] || break
+            sleep 60
+          done
+          [[ "$code" == 200 || "$code" == 202 ]] || { echo "FormExposed HTTP $code"; exit 1; }
+          run=$(jq -er '.data.run | select(type=="string" and test("^[a-f0-9]{32}$"))' "$tmp")
+          result=pending
+          for attempt in $(seq 1 18); do
+            curl -fsS --max-time 12 -H "$auth" "$url?run=$run" -o "$tmp"
+            state=$(jq -er --arg run "$run" --arg issue "$ISSUE" '.data | select(.run==$run and .issue==$issue) | .status' "$tmp")
+            case "$state" in
+              done|failed|blocked|unavailable) result=$state; break ;;
+              queued|running) ;;
+              *) exit 1 ;;
+            esac
+            sleep 20
+          done
+          link=$(jq -er '.data.url | select(type=="string")' "$tmp")
+          [[ "$link" == "https://$host/issue-rechecks.php?domain="*"&run=$run" && "$link" =~ ^https://[a-z.]+/issue-rechecks\.php\?domain=d_[a-z0-9]+\&run=[a-f0-9]{32}$ ]]
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "FormExposed: $result · [#${run:0:8}]($link)"
+          [[ "$result" == done ]]
