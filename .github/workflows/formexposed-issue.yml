@@ -1,29 +1,56 @@
 # Save as .github/workflows/formexposed-issue.yml in the configured repository.
-# Set FORMEXPOSED_ISSUE_REPOSITORY (owner/repo) and FORMEXPOSED_ISSUE_ENV (dev or prod).
-# Save the domain connector key as the FORMEXPOSED_ISSUE_TOKEN Actions secret.
-# Apply the formexposed-deployed label to the issue after a successful deployment.
+# Set FORMEXPOSED_ISSUE_REPOSITORY (owner/repo), FORMEXPOSED_ISSUE_ENV (dev or prod),
+# and the FORMEXPOSED_ISSUE_TOKEN Actions secret. Rotate connector keys before expiry.
+# For deployment_status, set FORMEXPOSED_ISSUE_DEPLOYMENT_ENVIRONMENT to the exact
+# GitHub environment and send deployment.payload.formexposed_issue with the issue number.
+# A deployment job using GITHUB_TOKEN can call this workflow after a successful deploy,
+# passing the issue input and FORMEXPOSED_ISSUE_TOKEN. The formexposed-deployed label
+# remains available. Set FORMEXPOSED_ISSUE_RECONCILE=true for the scheduled follow-up.
 name: FormExposed issue recheck
 
 on:
   issues:
     types: [labeled]
+  deployment_status:
+  workflow_call:
+    inputs:
+      issue:
+        required: true
+        type: string
+    secrets:
+      FORMEXPOSED_ISSUE_TOKEN:
+        required: true
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
 
 permissions:
   issues: write
 
 jobs:
   recheck:
-    if: github.event.label.name == 'formexposed-deployed' && github.repository == vars.FORMEXPOSED_ISSUE_REPOSITORY
+    if: >-
+      github.repository == vars.FORMEXPOSED_ISSUE_REPOSITORY &&
+      (inputs.issue != '' ||
+       github.event.label.name == 'formexposed-deployed' ||
+       (github.event_name == 'deployment_status' &&
+        github.event.deployment_status.state == 'success' &&
+        vars.FORMEXPOSED_ISSUE_DEPLOYMENT_ENVIRONMENT != '' &&
+        github.event.deployment.environment == vars.FORMEXPOSED_ISSUE_DEPLOYMENT_ENVIRONMENT &&
+        github.event.deployment_status.environment == vars.FORMEXPOSED_ISSUE_DEPLOYMENT_ENVIRONMENT))
+    concurrency:
+      group: formexposed-issue-${{ github.event.deployment.id || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 18
     steps:
       - name: Check the configured domain and report the result
-        env:
+        env: &connector
           FX_TOKEN: ${{ secrets.FORMEXPOSED_ISSUE_TOKEN }}
           FX_ENV: ${{ vars.FORMEXPOSED_ISSUE_ENV }}
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ github.event.issue.number }}
-          EVENT_ID: ${{ github.run_id }}
+          ISSUE_INPUT: ${{ inputs.issue }}
+          POLL_ATTEMPTS: ${{ vars.FORMEXPOSED_ISSUE_POLL_ATTEMPTS }}
         run: |
           set -euo pipefail
           case "$FX_ENV" in
@@ -31,34 +58,131 @@ jobs:
             prod) host=formexposed.com ;;
             *) echo 'Set FORMEXPOSED_ISSUE_ENV to dev or prod.'; exit 1 ;;
           esac
-          [[ "$ISSUE" =~ ^[1-9][0-9]{0,14}$ && "$EVENT_ID" =~ ^[1-9][0-9]+$ ]]
           [[ "$FX_TOKEN" =~ ^fxk_[a-f0-9]{40}$ ]]
-          project="${GITHUB_REPOSITORY,,}"
+          if [[ -n "$ISSUE_INPUT" ]]; then
+            issue=$ISSUE_INPUT
+            event="gh-call-$GITHUB_RUN_ID"
+          elif [[ "$GITHUB_EVENT_NAME" == deployment_status ]]; then
+            issue=$(jq -er '.deployment.payload | if type=="string" then fromjson else . end |
+              .formexposed_issue | select(type=="string" or type=="number") | tostring' "$GITHUB_EVENT_PATH") || {
+              echo 'Deployment has no FormExposed issue reference.'; exit 0;
+            }
+            event=$(jq -er '.deployment.id | select(type=="number") | "gh-deploy-\(.)"' "$GITHUB_EVENT_PATH")
+          else
+            issue=$(jq -er '.issue.number | tostring' "$GITHUB_EVENT_PATH")
+            event="gh-$GITHUB_RUN_ID"
+          fi
+          [[ "$issue" =~ ^[1-9][0-9]{0,14}$ && "$event" =~ ^gh(-call|-deploy)?-[1-9][0-9]+$ ]]
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$issue"
+          gh api "$endpoint" | jq -e --arg issue "$issue" '(.number | tostring)==$issue and .pull_request==null' >/dev/null
           url="https://$host/api/issue-rechecks"
           auth="Authorization: Bearer $FX_TOKEN"
-          body=$(jq -nc --arg project "$project" --arg issue "$ISSUE" --arg event "gh-$EVENT_ID" '{project:$project,issue:$issue,event:$event}')
+          body=$(jq -nc --arg project "${GITHUB_REPOSITORY,,}" --arg issue "$issue" --arg event "$event" \
+            '{project:$project,issue:$issue,event:$event}')
           tmp=$(mktemp)
           trap 'rm -f "$tmp"' EXIT
-          code=429
           for retry in $(seq 1 11); do
-            code=$(curl -sS --max-time 12 -o "$tmp" -w '%{http_code}' -X POST -H "$auth" -H 'Content-Type: application/json' --data "$body" "$url")
+            code=$(curl -sS --max-time 12 -o "$tmp" -w '%{http_code}' -X POST -H "$auth" \
+              -H 'Content-Type: application/json' --data "$body" "$url")
             [[ "$code" == 429 && "$retry" != 11 ]] || break
             sleep 60
           done
           [[ "$code" == 200 || "$code" == 202 ]] || { echo "FormExposed HTTP $code"; exit 1; }
           run=$(jq -er '.data.run | select(type=="string" and test("^[a-f0-9]{32}$"))' "$tmp")
-          result=pending
-          for attempt in $(seq 1 18); do
-            curl -fsS --max-time 12 -H "$auth" "$url?run=$run" -o "$tmp"
-            state=$(jq -er --arg run "$run" --arg issue "$ISSUE" '.data | select(.run==$run and .issue==$issue) | .status' "$tmp")
-            case "$state" in
-              done|failed|blocked|unavailable) result=$state; break ;;
-              queued|running) ;;
+          link=$(jq -er '.data.url | select(type=="string")' "$tmp")
+          [[ "$link" == "https://$host/issue-rechecks.php?domain="*"&run=$run" &&
+             "$link" =~ ^https://[a-z.]+/issue-rechecks\.php\?domain=d_[a-z0-9]+\&run=[a-f0-9]{32}$ ]]
+          marker="<!-- formexposed-recheck:$run -->"
+          title="FormExposed:"
+          legacy="[#${run:0:8}]($link)"
+          comment=$(gh api --paginate "$endpoint/comments?per_page=100" | jq -sr --arg marker "$marker" --arg legacy "$legacy" '
+            flatten | map(select(.user.login=="github-actions[bot]" and
+              ((.body | endswith($marker)) or
+               (.body | startswith("FormExposed: ") and endswith($legacy))))) | first | .id // empty')
+          write_comment() {
+            local text
+            printf -v text '%s %s · %s\n\n%s' "$title" "$1" "$legacy" "$marker"
+            if [[ -n "$comment" ]]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" -f body="$text" --silent
+            else
+              comment=$(gh api -X POST "$endpoint/comments" -f body="$text" --jq .id)
+            fi
+          }
+          read_state() {
+            jq -er --arg run "$run" --arg issue "$issue" --arg link "$link" '
+              .data | select(.run==$run and .issue==$issue and .url==$link) |
+              .status | select(IN("done","failed","blocked","unavailable","queued","running"))' "$tmp"
+          }
+          state=$(read_state)
+          if [[ "$state" == queued || "$state" == running ]]; then
+            [[ -n "$comment" ]] || write_comment pending
+            attempts=12
+            if [[ "$FX_ENV" == dev && "$POLL_ATTEMPTS" =~ ^([0-9]|1[0-2])$ ]]; then
+              attempts=$POLL_ATTEMPTS
+            fi
+            for ((attempt=0; attempt<attempts; attempt++)); do
+              sleep 15
+              curl -fsS --max-time 12 -H "$auth" "$url?run=$run" -o "$tmp"
+              state=$(read_state)
+              [[ "$state" == queued || "$state" == running ]] || break
+            done
+          fi
+          case "$state" in
+            queued|running) echo 'FormExposed result pending reconciliation.' ;;
+            *) write_comment "$state"; [[ "$state" == done ]] ;;
+          esac
+
+  reconcile:
+    if: >-
+      github.repository == vars.FORMEXPOSED_ISSUE_REPOSITORY &&
+      ((github.event_name == 'schedule' && vars.FORMEXPOSED_ISSUE_RECONCILE == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.issue == ''))
+    concurrency:
+      group: formexposed-issue-reconcile
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Reconcile pending FormExposed comments
+        env: *connector
+        run: |
+          set -euo pipefail
+          case "$FX_ENV" in
+            dev) host=dev.formexposed.com ;;
+            prod) host=formexposed.com ;;
+            *) echo 'Set FORMEXPOSED_ISSUE_ENV to dev or prod.'; exit 1 ;;
+          esac
+          [[ "$FX_TOKEN" =~ ^fxk_[a-f0-9]{40}$ ]]
+          tmp=$(mktemp)
+          trap 'rm -f "$tmp"' EXIT
+          cutoff=$(date -u -d '14 days ago' +%FT%TZ)
+          api="repos/$GITHUB_REPOSITORY/issues"
+          pending=$(gh api --paginate "$api/comments?per_page=100&since=$cutoff&sort=updated&direction=asc" |
+            jq -sr --arg issue_url "https://api.github.com/$api/" '
+              flatten | map(select(.user.login=="github-actions[bot]" and (.issue_url | startswith($issue_url))) |
+              . as $comment | (.body | capture("^FormExposed: pending · .*\\n\\n<!-- formexposed-recheck:(?<run>[a-f0-9]{32}) -->$")) |
+              {id:$comment.id,issue:($comment.issue_url | ltrimstr($issue_url)),run} |
+              select((.issue | test("^[1-9][0-9]{0,14}$")) and (.id | type=="number"))) |
+              .[:20][] | [.id,.issue,.run] | @tsv')
+          [[ -n "$pending" ]] || exit 0
+          while IFS=$'\t' read -r comment issue run; do
+            code=$(curl -sS --max-time 12 -o "$tmp" -w '%{http_code}' -H "Authorization: Bearer $FX_TOKEN" \
+              "https://$host/api/issue-rechecks?run=$run")
+            case "$code" in
+              200) ;;
+              404) continue ;;
+              429) echo 'FormExposed rate limit reached. Pending comments will be retried.'; break ;;
+              *) echo "FormExposed HTTP $code"; exit 1 ;;
+            esac
+            status=$(jq -er --arg run "$run" --arg issue "$issue" '.data | select(.run==$run and .issue==$issue) | .status' "$tmp")
+            case "$status" in
+              queued|running) continue ;;
+              done|failed|blocked|unavailable) ;;
               *) exit 1 ;;
             esac
-            sleep 20
-          done
-          link=$(jq -er '.data.url | select(type=="string")' "$tmp")
-          [[ "$link" == "https://$host/issue-rechecks.php?domain="*"&run=$run" && "$link" =~ ^https://[a-z.]+/issue-rechecks\.php\?domain=d_[a-z0-9]+\&run=[a-f0-9]{32}$ ]]
-          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "FormExposed: $result · [#${run:0:8}]($link)"
-          [[ "$result" == done ]]
+            link=$(jq -er '.data.url | select(type=="string")' "$tmp")
+            [[ "$link" == "https://$host/issue-rechecks.php?domain="*"&run=$run" &&
+               "$link" =~ ^https://[a-z.]+/issue-rechecks\.php\?domain=d_[a-z0-9]+\&run=[a-f0-9]{32}$ ]]
+            printf -v text 'FormExposed: %s · [#%s](%s)\n\n<!-- formexposed-recheck:%s -->' "$status" "${run:0:8}" "$link" "$run"
+            gh api -X PATCH "$api/comments/$comment" -f body="$text" --silent
+          done <<< "$pending"
